@@ -1,0 +1,125 @@
+import os
+import mysql.connector
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+app = FastAPI()
+
+def get_connection():
+    return mysql.connector.connect(
+        host=os.getenv("DB_HOST", "mysql-db"),
+        user=os.getenv("DB_USER", "studentuser"),
+        password=os.getenv("DB_PASSWORD", "studentpass"),
+        database=os.getenv("DB_NAME", "college")
+    )
+
+@app.on_event("startup")
+def create_table():
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS students (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100),
+            marks INT
+        )
+    """)
+
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
+class Student(BaseModel):
+    name: str
+    marks: int
+
+
+@app.get("/")
+def home():
+    return {"message": "Student API is running!"}
+
+
+@app.post("/students")
+def add_student(student: Student):
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "INSERT INTO students (name, marks) VALUES (%s, %s)",
+        (student.name, student.marks)
+    )
+
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+    return {"message": "Student added successfully"}
+
+
+@app.get("/students")
+def get_students():
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("SELECT * FROM students")
+    data = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    return data
+
+
+
+
+
+
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+
+RUN pip install -r requirements.txt
+
+COPY main.py .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+
+
+
+
+services:
+
+  api:
+    build: .
+    container_name: student-api
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: mysql-db
+      DB_USER: studentuser
+      DB_PASSWORD: studentpass
+      DB_NAME: college
+    depends_on:
+      - mysql-db
+
+  mysql-db:
+    image: mysql:8.0
+    container_name: student-database
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: college
+      MYSQL_USER: studentuser
+      MYSQL_PASSWORD: studentpass
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  mysql_data:
