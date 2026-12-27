@@ -1,0 +1,40 @@
+
+import os
+
+# File location inside Docker container
+FILE_PATH = "/app/data/user_data.txt"
+
+print("===== Docker Volume Practical =====")
+
+while True:
+
+    user_input = input("Enter something (or type exit): ")
+
+    if user_input.lower() == "exit":
+        print("Program terminated!")
+        break
+
+    # Open file in append mode
+    with open(FILE_PATH, "a") as file:
+        file.write(user_input + "\n")
+
+    print("Data saved successfully!")
+
+
+
+
+
+
+
+
+
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY main.py .
+
+RUN mkdir -p /app/data
+
+CMD ["python", "-u", "main.py"]
