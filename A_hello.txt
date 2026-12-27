@@ -1,0 +1,34 @@
+from fastapi import FastAPI
+
+app = FastAPI()
+
+# GET endpoint
+@app.get("/hello")
+def hello():
+    return {
+        "message": "Hello World!"
+    }
+
+
+
+
+
+
+
+# Use Python base image
+FROM python:3.11
+
+# Set working directory
+WORKDIR /app
+
+# Install required libraries
+RUN pip install fastapi uvicorn
+
+# Copy Python file into container
+COPY main.py .
+
+# Expose port
+EXPOSE 8000
+
+# Run FastAPI application
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
