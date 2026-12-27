@@ -1,0 +1,64 @@
+
+from fastapi import FastAPI
+
+app = FastAPI()
+
+# Home API
+@app.get("/")
+def home():
+    return {"message": "Welcome to Student Management API"}
+
+# Get student details
+@app.get("/student")
+def get_student():
+    return {
+        "roll_no": 101,
+        "name": "Rahul",
+        "marks": 85
+    }
+
+# Calculate percentage
+@app.get("/percentage/{marks}/{total}")
+def calculate_percentage(marks: int, total: int):
+    percentage = (marks / total) * 100
+
+    return {
+        "marks": marks,
+        "total": total,
+        "percentage": percentage
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# Use Python base image
+FROM python:3.11
+
+# Set working directory
+WORKDIR /app
+
+# Install FastAPI and Uvicorn
+RUN pip install fastapi uvicorn
+
+# Copy application code
+COPY main.py .
+
+# Expose application port
+EXPOSE 8000
+
+# Run FastAPI application
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
