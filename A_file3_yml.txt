@@ -1,0 +1,147 @@
+
+import os
+import mysql.connector
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+app = FastAPI()
+
+# Read database settings from environment variables
+DB_CONFIG = {
+    "host": os.getenv("DB_HOST", "mysql-db"),
+    "user": os.getenv("DB_USER", "studentuser"),
+    "password": os.getenv("DB_PASSWORD", "studentpass"),
+    "database": os.getenv("DB_NAME", "college")
+}
+
+# Connect to MySQL
+def get_connection():
+    return mysql.connector.connect(**DB_CONFIG)
+
+
+# Create the table when the API starts
+@app.on_event("startup")
+def create_table():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS students (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            course VARCHAR(100) NOT NULL,
+            age INT NOT NULL
+        )
+    """)
+
+    connection.commit()
+    cursor.close()
+    connection.close()
+
+
+# Define the structure of incoming student data
+class Student(BaseModel):
+    name: str
+    course: str
+    age: int
+
+
+@app.get("/")
+def home():
+    return {"message": "Student API is running!"}
+
+
+# Add a student to MySQL
+@app.post("/students")
+def add_student(student: Student):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        "INSERT INTO students (name, course, age) VALUES (%s, %s, %s)",
+        (student.name, student.course, student.age)
+    )
+
+    connection.commit()
+    student_id = cursor.lastrowid
+
+    cursor.close()
+    connection.close()
+
+    return {
+        "message": "Student added successfully",
+        "id": student_id
+    }
+
+
+# Retrieve all students from MySQL
+@app.get("/students")
+def get_students():
+    connection = get_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    cursor.execute("SELECT * FROM students")
+    students = cursor.fetchall()
+
+    cursor.close()
+    connection.close()
+
+    return {"students": students}
+
+
+
+
+
+
+
+
+
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN pip 
+
+install fastapi uvicorn mysql-connector-python
+
+COPY main.py .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+
+
+
+
+
+
+
+
+services:
+  mysql-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: college
+      MYSQL_USER: studentuser
+      MYSQL_PASSWORD: studentpass
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  student-api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: mysql-db
+      DB_USER: studentuser
+      DB_PASSWORD: studentpass
+      DB_NAME: college
+    depends_on:
+      - mysql-db
+
+volumes:
+  mysql_data:
+
