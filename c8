@@ -1,0 +1,98 @@
+# 8. AlexNet (MNIST)
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+import os
+DATA_DIR = "D:/MNIST"
+X_train, y_train = [], []
+X_test, y_test = [], []
+for digit in range(10):
+    folder = DATA_DIR + "/" + str(digit)
+    images = os.listdir(folder)
+    np.random.seed(42)
+    np.random.shuffle(images)
+    for i in range(100):
+        image = tf.keras.utils.load_img(
+            folder + "/" + images[i],
+            color_mode="grayscale",
+            target_size=(227, 227)
+        )
+        image = tf.keras.utils.img_to_array(image)
+        if i < 80:
+            X_train.append(image)
+            y_train.append(digit)
+        else:
+            X_test.append(image)
+            y_test.append(digit)
+X_train = np.array(X_train, dtype="float32")
+y_train = np.array(y_train)
+X_test = np.array(X_test, dtype="float32")
+y_test = np.array(y_test)
+print("Training:", X_train.shape)
+print("Testing:", X_test.shape)
+plt.figure(figsize=(10, 3))
+for i in range(5):
+    plt.subplot(1, 5, i + 1)
+    plt.imshow(X_train[i].squeeze(), cmap="gray")
+    plt.title("Digit: " + str(y_train[i]))
+    plt.axis("off")
+plt.show()
+X_train = X_train / 255.0
+X_test = X_test / 255.0
+model = tf.keras.models.Sequential([
+    tf.keras.layers.Input(shape=(227, 227, 1)),
+    tf.keras.layers.Conv2D(96, (11, 11), strides=4, activation="relu"),
+    tf.keras.layers.MaxPooling2D((3, 3), strides=2),
+    tf.keras.layers.Conv2D(256, (5, 5), padding="same", activation="relu"),
+    tf.keras.layers.MaxPooling2D((3, 3), strides=2),
+    tf.keras.layers.Conv2D(384, (3, 3), padding="same", activation="relu"),
+    tf.keras.layers.Conv2D(384, (3, 3), padding="same", activation="relu"),
+    tf.keras.layers.Conv2D(256, (3, 3), padding="same", activation="relu"),
+    tf.keras.layers.MaxPooling2D((3, 3), strides=2),
+    tf.keras.layers.Flatten(),
+    tf.keras.layers.Dense(4096, activation="relu"),
+    tf.keras.layers.Dropout(0.5),
+    tf.keras.layers.Dense(4096, activation="relu"),
+    tf.keras.layers.Dropout(0.5),
+    tf.keras.layers.Dense(10, activation="softmax")
+])
+model.summary()
+model.compile(
+    optimizer="adam", 
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"]
+)
+indices = np.random.permutation(len(X_train))
+X_train = X_train[indices]
+y_train = y_train[indices]
+history = model.fit(
+    X_train,
+    y_train,
+    epochs=5,
+    batch_size=64,
+    validation_split=0.2
+)
+test_loss, test_accuracy = model.evaluate(X_test, y_test)
+print("Test Loss:", test_loss)
+print("Test Accuracy:", test_accuracy)
+print("Test Accuracy (%):", test_accuracy * 100)
+plt.plot(history.history['accuracy'], label='Training Accuracy')
+plt.plot(history.history['val_accuracy'], label='Validation Accuracy')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.title('AlexNet Model Accuracy')
+plt.legend()
+plt.show()
+index = 10
+prediction = model.predict(X_test[index:index+1], verbose=0)
+predicted_digit = np.argmax(prediction)
+plt.imshow(X_test[index].squeeze(), cmap="gray")
+plt.title(
+    "Actual: " + str(y_test[index]) +
+    " | Predicted: " + str(predicted_digit)
+)
+plt.axis("off")
+plt.show()
+print("Predicted Digit:", predicted_digit)
+model.save("alexnet_digits.keras")
+print("Model saved successfully!")
