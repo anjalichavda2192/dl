@@ -1,0 +1,107 @@
+# 17. MLP - Multiclass Classification (Iris.csv)
+import pandas as pd
+import numpy as np
+import tensorflow as tf
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
+file_path = "C:/Users/Kandarp Malkan/OneDrive/Desktop/DL_Material/iris.csv"
+df = pd.read_csv(file_path)
+df.head()
+print("Dataset Shape:", df.shape)
+print("\nColumn Names:")
+print(df.columns)
+print("\nFirst 5 Rows:")
+print(df.head())
+X = df[
+    ["sepal_length",
+     "sepal_width",
+     "petal_length",
+     "petal_width"]
+]
+y = df["species"]
+print("Features:")
+print(X.head())
+print("\nTarget:")
+print(y.head())
+label_encoder = LabelEncoder()
+y_encoded = label_encoder.fit_transform(y)
+print("Encoded Classes:")
+print(y_encoded[:10])
+print("\nClass Names:")
+print(label_encoder.classes_)
+y_onehot = tf.keras.utils.to_categorical(
+    y_encoded,
+    num_classes=3
+)
+y_onehot[:5]
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y_onehot,
+    test_size=0.20,
+    random_state=42,
+    stratify=y_encoded
+)
+print("Training data:", X_train.shape)
+print("Testing data :", X_test.shape)
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+print("Feature scaling completed.")
+model = tf.keras.Sequential([
+    tf.keras.layers.Input(shape=(4,)),
+    tf.keras.layers.Dense(16,activation="relu"),
+    tf.keras.layers.Dense(8,activation="relu"),
+    tf.keras.layers.Dense(3,activation="softmax")
+])
+model.summary()
+model.compile(
+    optimizer="adam",
+    loss="categorical_crossentropy",
+    metrics=["accuracy"]
+)
+print("Model compiled successfully.")
+history = model.fit(
+    X_train,
+    y_train,
+    validation_split=0.20,
+    epochs=20,
+    batch_size=16,
+    verbose=1
+)
+test_loss, test_accuracy = model.evaluate(
+    X_test,
+    y_test,
+    verbose=0
+)
+print("Test Loss:", test_loss)
+print(
+    "Test Accuracy: {:.2f}%".format(
+        test_accuracy * 100
+    )
+)
+y_pred_probability = model.predict(X_test)
+y_pred = np.argmax(
+    y_pred_probability,
+    axis=1
+)
+y_actual = np.argmax(
+    y_test,
+    axis=1
+)
+print("Predicted Classes:")
+print(y_pred)
+print("\nActual Classes:")
+print(y_actual)
+print("Class Mapping:")
+for i, class_name in enumerate(label_encoder.classes_):
+    print(i, "=", class_name)
+cm = confusion_matrix(y_test,y_pred)
+disp = ConfusionMatrixDisplay(
+    confusion_matrix=cm,
+    display_labels=label_encoder.classes_
+)
+disp.plot()
+plt.title("Iris Species Confusion Matrix")
+plt.show()
