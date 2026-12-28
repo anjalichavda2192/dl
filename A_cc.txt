@@ -1,0 +1,575 @@
+---------------------------------------------------------------------------------------------------------
+Question 1 :  Develop a simple FastAPI that performs the following task:  (Hello World)
+---------------------------------------------------------------------------------------------------------
+main.py
+--------
+
+from fastapi import FastAPI
+
+app = FastAPI()
+
+# GET endpoint
+@app.get("/hello")
+def hello():
+    return {
+        "message": "Hello World!"
+    }
+
+Dockerfile
+--------------
+
+# Use Python base image
+FROM python:3.11
+
+# Set working directory
+WORKDIR /app
+
+# Install required libraries
+RUN pip install fastapi uvicorn
+
+# Copy Python file into container
+COPY main.py .
+
+# Expose port
+EXPOSE 8000
+
+# Run FastAPI application
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+command
+----------
+
+to run in terminal = docker build -t hello-api .
+to run in docker = docker run -it -p 8080:8000 --name hello-container hello-api
+
+---------------------------------------------------------------------------------------------------------
+Question 2 : For the given main.py file create an docker image and run it (Test all API endpoints using Postman or a web browser.)
+---------------------------------------------------------------------------------------------------------
+
+main.py
+----------
+
+from fastapi import FastAPI
+
+app = FastAPI()
+
+# Home API
+@app.get("/")
+def home():
+    return {"message": "Welcome to Student Management API"}
+
+# Get student details
+@app.get("/student")
+def get_student():
+    return {
+        "roll_no": 101,
+        "name": "Rahul",
+        "marks": 85
+    }
+
+# Calculate percentage
+@app.get("/percentage/{marks}/{total}")
+def calculate_percentage(marks: int, total: int):
+    percentage = (marks / total) * 100
+
+    return {
+        "marks": marks,
+        "total": total,
+        "percentage": percentage
+    }
+
+Dockerfile
+----------
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY main.py .
+
+RUN mkdir -p /app/data
+
+CMD ["python", "-u", "main.py"]
+
+
+Command
+----------
+
+in vs terminal = docker build -t student-api .
+in docker = docker run -it -p 8080:8000 --name student-container student-api
+for swagger UI = http://localhost:8080/docs     or /students
+
+
+---------------------------------------------------------------------------------------------------------
+Question 3 : For Volume - Data persistence (Build automatic txt file and get data)
+---------------------------------------------------------------------------------------------------------
+
+main.py
+----------
+
+import os
+
+# File location inside Docker container
+FILE_PATH = "/app/data/user_data.txt"
+
+print("===== Docker Volume Practical =====")
+
+while True:
+
+    user_input = input("Enter something (or type exit): ")
+
+    if user_input.lower() == "exit":
+        print("Program terminated!")
+        break
+
+    # Open file in append mode
+    with open(FILE_PATH, "a") as file:
+        file.write(user_input + "\n")
+
+    print("Data saved successfully!")
+
+Dockerfile
+----------
+
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY main.py .
+
+RUN mkdir -p /app/data
+
+CMD ["python", "-u", "main.py"]
+
+
+Command
+----------
+
+for vs terminal = docker build -t text-app .
+for docker = docker run -it --name my-input-container -v "${PWD}/data:/app/data" text-app
+for automatic re run existing container = docker start -ai my-input-container
+			or
+for remove the container = docker rm my-input-container
+for re run container = docker run -it --name my-input-container -v "${PWD}/data:/app/data" text-app
+
+
+---------------------------------------------------------------------------------------------------------
+Question 4 : For Volume 2 - Data persistence (delete container although data still exist)
+---------------------------------------------------------------------------------------------------------
+
+main.py
+----------
+
+import os
+
+FILE_PATH = "/app/data/user_data.txt"
+
+print("===== Docker Volume Practical =====")
+
+# Display previously stored data
+if os.path.exists(FILE_PATH):
+
+    with open(FILE_PATH, "r") as file:
+
+        print("\nPreviously Stored Data:")
+        print(file.read())
+
+while True:
+
+    user_input = input("Enter something (or type exit): ")
+
+    if user_input.lower() == "exit":
+        print("Program terminated!")
+        break
+
+    with open(FILE_PATH, "a") as file:
+        file.write(user_input + "\n")
+
+    print("Data saved successfully!")
+
+
+Dockerfile
+----------
+
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY main.py .
+
+RUN mkdir -p /app/data
+
+CMD ["python", "-u", "main.py"]
+
+
+command
+----------
+
+for vs terminal = docker build -t text-app .
+for docker = docker run -it --name new-volume-container -v mydata:/app/data text-app
+for automatic re run existing container = docker start -ai new-volume-container
+			or
+for remove the container (for docker container build specially for txt file build) = docker rm new-volume-container 
+for re run container = docker run -it --name new-volume-container -v "${PWD}/data:/app/data" text-app 
+
+for exist container delete =  docker rm new-volume-container 
+for check persistant data = docker run -it --name new-volume-container -v mydata:/app/data text-app
+
+
+---------------------------------------------------------------------------------------------------------
+Question 5: For Volume Persistence using Mysql container 
+The compose.yaml will be given to you
+You have to write the main.py and the docker file by yourself
+---------------------------------------------------------------------------------------------------------
+
+main.py
+----------
+import os
+import mysql.connector
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+app = FastAPI()
+
+# Read database settings from environment variables
+DB_CONFIG = {
+    "host": os.getenv("DB_HOST", "mysql-db"),
+    "user": os.getenv("DB_USER", "studentuser"),
+    "password": os.getenv("DB_PASSWORD", "studentpass"),
+    "database": os.getenv("DB_NAME", "college")
+}
+
+# Connect to MySQL
+def get_connection():
+    return mysql.connector.connect(**DB_CONFIG)
+
+
+# Create the table when the API starts
+@app.on_event("startup")
+def create_table():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS students (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            course VARCHAR(100) NOT NULL,
+            age INT NOT NULL
+        )
+    """)
+
+    connection.commit()
+    cursor.close()
+    connection.close()
+
+
+# Define the structure of incoming student data
+class Student(BaseModel):
+    name: str
+    course: str
+    age: int
+
+
+@app.get("/")
+def home():
+    return {"message": "Student API is running!"}
+
+
+# Add a student to MySQL
+@app.post("/students")
+def add_student(student: Student):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        "INSERT INTO students (name, course, age) VALUES (%s, %s, %s)",
+        (student.name, student.course, student.age)
+    )
+
+    connection.commit()
+    student_id = cursor.lastrowid
+
+    cursor.close()
+    connection.close()
+
+    return {
+        "message": "Student added successfully",
+        "id": student_id
+    }
+
+
+# Retrieve all students from MySQL
+@app.get("/students")
+def get_students():
+    connection = get_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    cursor.execute("SELECT * FROM students")
+    students = cursor.fetchall()
+
+    cursor.close()
+    connection.close()
+
+    return {"students": students}
+
+Dockerfile
+----------
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN pip install fastapi uvicorn mysql-connector-python
+
+COPY main.py .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+
+compose.yaml (as per according to .yaml data change command db name )
+----------
+
+services:
+  mysql-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: college
+      MYSQL_USER: studentuser
+      MYSQL_PASSWORD: studentpass
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  student-api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: mysql-db
+      DB_USER: studentuser
+      DB_PASSWORD: studentpass
+      DB_NAME: college
+    depends_on:
+      - mysql-db
+
+volumes:
+  mysql_data:
+
+
+command
+----------
+
+Run the compose file to build new container (In vs code terminal) = docker compose up --build -d
+http://localhost:8000/docs (first insert the data swaggerUI or postman)
+docker desktop -> container -> open the the mysql -db -> now you have to copy the given name (in container)
+
+Present working directiory = docker compose ps
+for run MySQL = docker compose exec mysql-db mysql -u studentuser -p
+
+ENter password” filed (it’s same as in compose.yaml -> DB_Password)   (studentpass)
+Run below shown commands in that terminal 
+(in MySQL)
+
+SHOW DATABASES;
+USE college;
+SHOW TABLES;
+SELECT * FROM students;
+
+(docker pull mysql:8.0)
+
+
+---------------------------------------------------------------------------------------------------------
+Question 6: For Compose  
+The  main.py will be given to you
+You have to write the compose.yaml, requirements.txt, the dockerfile  by yourself  
+---------------------------------------------------------------------------------------------------------
+
+main.py
+----------
+
+import os
+import mysql.connector
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+app = FastAPI()
+
+def get_connection():
+    return mysql.connector.connect(
+        host=os.getenv("DB_HOST", "mysql-db"),
+        user=os.getenv("DB_USER", "studentuser"),
+        password=os.getenv("DB_PASSWORD", "studentpass"),
+        database=os.getenv("DB_NAME", "college")
+    )
+
+@app.on_event("startup")
+def create_table():
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS students (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100),
+            marks INT
+        )
+    """)
+
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+
+class Student(BaseModel):
+    name: str
+    marks: int
+
+
+@app.get("/")
+def home():
+    return {"message": "Student API is running!"}
+
+
+@app.post("/students")
+def add_student(student: Student):
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "INSERT INTO students (name, marks) VALUES (%s, %s)",
+        (student.name, student.marks)
+    )
+
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+    return {"message": "Student added successfully"}
+
+
+@app.get("/students")
+def get_students():
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    cursor.execute("SELECT * FROM students")
+    data = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    return data
+
+
+Dockerfile:
+------------
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+
+RUN pip install -r requirements.txt
+
+COPY main.py .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+compose.yaml
+-------------
+
+services:
+
+  api:
+    build: .
+    container_name: student-api
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: mysql-db
+      DB_USER: studentuser
+      DB_PASSWORD: studentpass
+      DB_NAME: college
+    depends_on:
+      - mysql-db
+
+  mysql-db:
+    image: mysql:8.0
+    container_name: student-database
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: college
+      MYSQL_USER: studentuser
+      MYSQL_PASSWORD: studentpass
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  mysql_data:
+
+
+requirements.txt
+----------------
+fastapi
+uvicorn
+mysql-connector-python
+
+
+command
+----------------
+
+docker compose up -d --build
+
+After that insert some data in your api through Postman 
+Open postman -> select POST and write given URL : http://localhost:8000/students (only after running in your commands )
+After add some POST some data (name and marks)
+
+for api restart = docker compose restart api   (vs terminal)
+
+for remove container = docker compose down  (in vs)
+
+//after copy name change db name = docker exec -it 2volume3-mysql-db-1  mysql -u studentuser -p (vs terminal)
+       						 -------------------
+//ENter password” filed (it’s same as in compose.yaml -> DB_Password)
+//Run below shown commands in that terminal 
+(in MySQL)
+
+//SHOW DATABASES;
+//USE college;
+//SHOW TABLES;
+//SELECT * FROM students;
+
+(docker pull mysql:8.0)
+
+
+
+---------------------------------------------------------------------------------------------------------
+Question 7: For Docker Networking
+---------------------------------------------------------------------------------------------------------
+
+docker network create college-network
+docker network ls
+
+
+
+docker run -d `
+  --name college-db `
+  --network college-network `
+  -e MYSQL_ROOT_PASSWORD=root123 `
+  -e MYSQL_DATABASE=college `
+  mysql:8.4  (not sure)
+
+docker run --rm --network college-network college-client
+docker network inspect college-network
+
+docker run --rm college-client
+
+
+
