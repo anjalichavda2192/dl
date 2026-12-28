@@ -1,0 +1,128 @@
+# 9. VGG-16 (CIFAR-10)
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+import os
+DATA_DIR = "D:/CIFAR10"
+classes = [
+    "airplane", "automobile", "bird", "cat", "deer",
+    "dog", "frog", "horse", "ship", "truck"
+]
+X_train, y_train = [], []
+X_test, y_test = [], []
+for label, class_name in enumerate(classes):
+    folder = os.path.join(DATA_DIR, class_name)
+    images = [
+        f for f in os.listdir(folder)
+        if f.lower().endswith((".jpg", ".jpeg", ".png", ".bmp"))
+    ]
+    np.random.shuffle(images)
+    for i in range(400):
+        image = tf.keras.utils.load_img(
+            os.path.join(folder, images[i]),
+            color_mode="rgb",
+            target_size=(32, 32)
+        )
+        image = tf.keras.utils.img_to_array(image)
+        if i < 320:
+            X_train.append(image)
+            y_train.append(label)
+        else:
+            X_test.append(image)
+            y_test.append(label)
+X_train = np.array(X_train, dtype="float32")
+y_train = np.array(y_train)
+X_test = np.array(X_test, dtype="float32")
+y_test = np.array(y_test)
+print("Training:", X_train.shape)
+print("Testing:", X_test.shape)
+X_train = X_train.astype("float32") / 255.0
+X_test = X_test.astype("float32") / 255.0
+print("Minimum:", X_train.min())
+print("Maximum:", X_train.max())
+plt.figure(figsize=(12, 4))
+for i in range(5):
+    plt.subplot(1, 5, i + 1)
+    plt.imshow(X_train[i])
+    plt.title(classes[y_train[i]])
+    plt.axis("off")
+plt.show()
+model = tf.keras.models.Sequential([
+    tf.keras.layers.Input(shape=(32, 32, 3)),
+    tf.keras.layers.RandomFlip("horizontal"),
+    tf.keras.layers.RandomTranslation(0.1, 0.1),
+    tf.keras.layers.Conv2D(32, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.Conv2D(32, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.MaxPooling2D((2,2)),
+    tf.keras.layers.Conv2D(64, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.Conv2D(64, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.MaxPooling2D((2,2)),
+    tf.keras.layers.Conv2D(128, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.Conv2D(128, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.Conv2D(128, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.Conv2D(128, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.Conv2D(128, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.Conv2D(128, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.Conv2D(128, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.Conv2D(128, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.Conv2D(128, (3,3), padding="same", activation="relu"),
+    tf.keras.layers.BatchNormalization(),
+    tf.keras.layers.GlobalAveragePooling2D(),
+    tf.keras.layers.Dense(128, activation="relu"),
+    tf.keras.layers.Dropout(0.4),
+    tf.keras.layers.Dense(10, activation="softmax")
+])
+model.compile(
+    optimizer="adam",
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"]
+)
+indices = np.random.permutation(len(X_train))
+X_train = X_train[indices]
+y_train = y_train[indices]
+history = model.fit(
+    X_train,
+    y_train,
+    epochs=25,
+    batch_size=128,
+    validation_split=0.2
+)
+test_loss, test_accuracy = model.evaluate(X_test, y_test)
+print("Test Loss:", test_loss)
+print("Test Accuracy:", test_accuracy)
+print("Test Accuracy (%):", test_accuracy * 100)
+plt.plot(history.history["accuracy"], label="Training Accuracy")
+plt.plot(history.history["val_accuracy"], label="Validation Accuracy")
+plt.xlabel("Epoch")
+plt.ylabel("Accuracy")
+plt.title("VGG-16 Model Accuracy")
+plt.legend()
+plt.show()
+index = 10
+prediction = model.predict(
+    X_test[index:index+1],
+    verbose=0
+)
+predicted_class = np.argmax(prediction)
+plt.imshow(X_test[index])
+plt.title(
+    "Actual: " + classes[y_test[index]] +
+    " | Predicted: " + classes[predicted_class]
+)
+plt.axis("off")
+plt.show()
+print("Predicted Class:", classes[predicted_class])
+model.save("vgg16_cifar10.keras")
+print("Model saved successfully!")
