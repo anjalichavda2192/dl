@@ -1,0 +1,151 @@
+# 1. RNN - Sentiment Analysis (RNN-Sentiment-data.txt)
+import numpy as np
+import tensorflow as tf
+from tensorflow.keras.preprocessing.text import Tokenizer
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Embedding, SimpleRNN, Dense
+sentences = [
+    "I love this movie",
+    "This movie is absolutely amazing",
+    "The film was excellent",
+    "I really enjoyed this experience",
+    "What a wonderful day",
+    "The acting was fantastic",
+    "This is a brilliant movie",
+    "I am very happy today",
+    "The food was delicious",
+    "I had a great time",
+    "This product is wonderful",
+    "The service was excellent",
+    "I really like this place",
+    "The story was interesting",
+    "This movie made me smile",
+    "I am extremely satisfied",
+    "The experience was unforgettable",
+    "Everything was perfect",
+    "I would definitely recommend it",
+    "The performance was outstanding",
+    "I had an amazing experience",
+    "This is the best movie ever",
+    "The staff was very friendly",
+    "I enjoyed every moment",
+    "The quality is excellent",
+    "This restaurant is fantastic",
+    "I am feeling great today",
+    "The music was beautiful",
+    "The movie was entertaining",
+    "I absolutely loved the ending",
+    "This is a fantastic opportunity",
+    "The delivery was very fast",
+    "I am pleased with the results",
+    "The atmosphere was wonderful",
+    "This book is very inspiring",
+    "The team did an excellent job",
+    "I am proud of this achievement",
+    "The presentation was impressive",
+    "This is really worth the money",
+    "I had a pleasant experience",
+    "The customer support was helpful",
+    "Everything went smoothly",
+    "I am excited about the future",
+    "This application is very useful",
+    "The design looks beautiful",
+    "I strongly recommend this product",
+    "Today was a wonderful day",
+    "The movie exceeded my expectations",
+    "I am completely satisfied",
+    "This was an incredible experience",
+    "I hate this movie",
+    "This movie is absolutely terrible",
+    "The film was extremely boring",
+    "I really disliked this experience",
+    "What a horrible day",
+    "The acting was terrible",
+    "This is a disappointing movie",
+    "I am very unhappy today",
+    "The food was disgusting",
+    "I had a terrible time",
+    "This product is useless",
+    "The service was very poor",
+    "I really hate this place",
+    "The story was boring",
+    "This movie made me angry",
+    "I am extremely disappointed",
+    "The experience was awful",
+    "Everything was a complete mess",
+    "I would never recommend it",
+    "The performance was disappointing",
+    "I had a horrible experience",
+    "This is the worst movie ever",
+    "The staff was very rude",
+    "I regretted every moment",
+    "The quality is very poor",
+    "This restaurant is terrible",
+    "I am feeling terrible today",
+    "The music was annoying",
+    "The movie was not entertaining",
+    "I absolutely hated the ending",
+    "This is a terrible opportunity",
+    "The delivery was very slow",
+    "I am unhappy with the results",
+    "The atmosphere was uncomfortable",
+    "This book is extremely boring",
+    "The team did a terrible job",
+    "I am disappointed with this achievement",
+    "The presentation was confusing",
+    "This is a waste of money",
+    "I had an unpleasant experience",
+    "The customer support was unhelpful",
+    "Everything went wrong",
+    "I am worried about the future",
+    "This application is very useless",
+    "The design looks horrible",
+    "I strongly dislike this product",
+    "Today was a terrible day",
+    "The movie failed my expectations",
+    "I am completely dissatisfied",
+    "This was an awful experience"
+]
+labels = np.array([1] * 50 + [0] * 50)
+print('Number of training examples:', len(sentences))
+tokenizer = Tokenizer(oov_token="<OOV>")
+tokenizer.fit_on_texts(sentences)
+sequences = tokenizer.texts_to_sequences(sentences)
+max_length = 6
+X = pad_sequences(sequences, maxlen=max_length, padding="post", truncating="post")
+y = labels
+print('Vocabulary size:', len(tokenizer.word_index))
+print('Padded training data shape:', X.shape)
+print('Example sentence:', sentences[0])
+print('Token IDs:', sequences[0])
+print('Padded sequence:', X[0])
+model = Sequential([
+    Embedding(input_dim=len(tokenizer.word_index) + 1, output_dim=8),
+    SimpleRNN(16, activation="tanh"),
+    Dense(1, activation="sigmoid")
+])
+model.compile(
+    optimizer="adam",
+    loss="binary_crossentropy",
+    metrics=["accuracy"]
+)
+model.summary()
+history = model.fit(X, y, epochs=100, verbose=1)
+def predict_sentiment(sentence):
+    sequence = tokenizer.texts_to_sequences([sentence])
+    padded = pad_sequences(
+        sequence,
+        maxlen=max_length,
+        padding="post",
+        truncating="post"
+    )
+    score = float(model.predict(padded, verbose=0)[0][0])
+    label = "Positive Sentiment" if score >= 0.5 else "Negative Sentiment"
+    print('Sentence:', sentence)
+    print('Prediction:', label)
+    print('Score:', round(score, 4))
+    return label
+predict_sentiment("I love this movie")
+user_sentence = input("Enter a sentence: ")
+predict_sentiment(user_sentence)
