@@ -1,0 +1,92 @@
+# 7. LeNet-5 (MNIST)
+import os
+import numpy as np
+import tensorflow as tf
+import matplotlib.pyplot as plt
+DATA_DIR = "D:/MNIST"
+X_train, y_train = [], []
+X_test, y_test = [], []
+for digit in range(10):
+    folder = DATA_DIR + "/" + str(digit)
+    images = os.listdir(folder)
+    for i in range(100):
+        image = tf.keras.utils.load_img(
+            folder + "/" + images[i],
+            color_mode="grayscale",
+            target_size=(28, 28)
+        )
+        image = tf.keras.utils.img_to_array(image)
+        if i < 80:
+            X_train.append(image)
+            y_train.append(digit)
+        else:
+            X_test.append(image)
+            y_test.append(digit)
+X_train = np.array(X_train)
+y_train = np.array(y_train)
+X_test = np.array(X_test)
+y_test = np.array(y_test)
+print("Training:", X_train.shape)
+print("Testing:", X_test.shape)
+indices = np.random.permutation(len(X_train))
+X_train = X_train[indices]
+y_train = y_train[indices]
+plt.imshow(X_train[0], cmap='gray')
+plt.title("Digit: " + str(y_train[0]))
+plt.axis('off')
+plt.show()
+X_train = np.pad(X_train, ((0,0), (2,2), (2,2), (0,0)))
+X_test = np.pad(X_test, ((0,0), (2,2), (2,2), (0,0)))
+X_train = X_train / 255.0
+X_test = X_test / 255.0
+print("Training shape:", X_train.shape)
+print("Testing shape:", X_test.shape)
+plt.imshow(X_train[0].squeeze(), cmap='gray')
+plt.title("Digit: " + str(y_train[0]))
+plt.axis('off')
+plt.show()
+model = tf.keras.models.Sequential([
+    tf.keras.layers.Conv2D(
+        6, (5,5), activation='tanh',
+        input_shape=(32, 32, 1)),
+    tf.keras.layers.AveragePooling2D((2,2)),
+    tf.keras.layers.Conv2D(16, (5,5), activation='tanh'),
+    tf.keras.layers.AveragePooling2D((2,2)),
+    tf.keras.layers.Flatten(),
+    tf.keras.layers.Dense(120, activation='tanh'),
+    tf.keras.layers.Dense(84, activation='tanh'),
+    tf.keras.layers.Dense(10, activation='softmax')
+])
+model.summary()
+model.compile(
+    optimizer='adam',
+    loss='sparse_categorical_crossentropy',
+    metrics=['accuracy']
+)
+history = model.fit(
+    X_train,
+    y_train,
+    epochs=20,
+    batch_size=128,
+    validation_split=0.1
+)
+test_loss, test_accuracy = model.evaluate(X_test, y_test)
+print("Test Loss:", test_loss)
+print("Test Accuracy:", test_accuracy)
+print("Test Accuracy (%):", test_accuracy * 100)
+plt.plot(history.history['accuracy'], label='Training Accuracy')
+plt.plot(history.history['val_accuracy'], label='Validation Accuracy')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.title('LeNet-5 Model Accuracy')
+plt.legend()
+plt.show()
+index = 10
+prediction = model.predict(X_test[index:index+1], verbose=0)
+predicted_digit = np.argmax(prediction)
+plt.imshow(X_test[index].squeeze(), cmap='gray')
+plt.title("Actual: " + str(y_test[index]) +
+          " | Predicted: " + str(predicted_digit))
+plt.axis('off')
+plt.show()
+print("Predicted Digit:", predicted_digit)
