@@ -1,0 +1,257 @@
+# 3. LSTM - Next Word Prediction (LSTM-Next_word_data.txt)
+import numpy as np
+import matplotlib.pyplot as plt
+from tensorflow.keras.preprocessing.text import Tokenizer
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Embedding, LSTM, Dense
+corpus = [
+    "I wake up early every morning",
+    "I brush my teeth before breakfast",
+    "My mother prepares delicious food",
+    "My father reads the newspaper daily",
+    "I go to school every day",
+    "Students study hard for their exams",
+    "My friends play cricket in the evening",
+    "We watch television after dinner",
+    "I enjoy listening to music",
+    "The weather is beautiful today",
+    "I drink water after exercising",
+    "My brother likes playing football",
+    "We visit our grandparents every weekend",
+    "I usually sleep early at night",
+    "People should exercise to stay healthy",
+    "Children enjoy playing in the park",
+    "My family lives in a small house",
+    "I clean my room every Sunday",
+    "The sun rises in the east",
+    "Birds sing beautiful songs in the morning",
+    "Students attend classes at the university",
+    "Teachers explain difficult concepts with examples",
+    "Learning new skills takes time and practice",
+    "Education plays an important role in society",
+    "Students complete their assignments before deadlines",
+    "Books provide knowledge and useful information",
+    "The teacher writes important notes on the board",
+    "I enjoy learning new programming languages",
+    "Mathematics helps students develop logical thinking",
+    "Science explains how the world works",
+    "Students prepare for their final examinations",
+    "Libraries provide a quiet place for studying",
+    "Practice helps students improve their performance",
+    "Online courses make education more accessible",
+    "A good teacher inspires students to learn",
+    "Students ask questions to understand difficult topics",
+    "Knowledge becomes stronger through regular revision",
+    "Every student has a different learning style",
+    "Education helps people build better careers",
+    "Hard work leads to better academic results",
+    "Computers process information very quickly",
+    "Python is a popular programming language",
+    "Artificial intelligence is changing the world",
+    "Machine learning helps computers learn from data",
+    "Deep learning uses artificial neural networks",
+    "The internet connects people around the world",
+    "Smartphones make communication easier and faster",
+    "Software developers write code to solve problems",
+    "A computer consists of hardware and software",
+    "Data is stored in computer memory",
+    "Websites provide information to internet users",
+    "Cloud computing provides services over the internet",
+    "Cybersecurity protects computers from digital threats",
+    "Programming requires logical thinking and problem solving",
+    "Databases store and organize large amounts of information",
+    "Robots can perform repetitive tasks automatically",
+    "Technology improves communication between people",
+    "Mobile applications help users complete daily tasks",
+    "Artificial intelligence can analyze large datasets",
+    "Computers are used in education and business",
+    "Machine learning models learn patterns from data",
+    "Data scientists analyze information to find useful insights",
+    "A dataset contains multiple rows and columns",
+    "Data preprocessing improves the quality of data",
+    "Training data helps a model learn patterns",
+    "Testing data evaluates the model performance",
+    "Classification predicts categories from input data",
+    "Regression predicts continuous numerical values",
+    "Clustering groups similar data points together",
+    "Decision trees make predictions using simple rules",
+    "Neural networks contain interconnected processing units",
+    "An optimizer updates the weights during training",
+    "The loss function measures prediction errors",
+    "Accuracy measures the number of correct predictions",
+    "Overfitting occurs when a model memorizes training data",
+    "Regularization helps reduce model overfitting",
+    "Feature selection identifies important input variables",
+    "Data visualization helps understand complex information",
+    "A machine learning model makes predictions on new data",
+    "Deep learning models require sufficient training data",
+    "Trees provide oxygen and improve air quality",
+    "Plants need sunlight water and nutrients to grow",
+    "Rivers provide fresh water to many communities",
+    "Mountains are beautiful natural landscapes",
+    "The ocean contains many different marine animals",
+    "Rain helps farmers grow crops",
+    "Climate change affects the entire planet",
+    "People should protect forests and wildlife",
+    "Plastic pollution harms marine ecosystems",
+    "Renewable energy reduces environmental pollution",
+    "The earth revolves around the sun",
+    "Flowers bloom during the spring season",
+    "Birds build nests in trees",
+    "Animals need food water and shelter",
+    "Clean air is important for human health",
+    "Solar energy comes from sunlight",
+    "Strong winds can generate electricity",
+    "Forests provide shelter to many animals",
+    "Recycling helps reduce waste",
+    "Everyone should protect the natural environment",
+    "I like eating fresh fruits every morning",
+    "Vegetables provide essential vitamins and minerals",
+    "My mother cooks delicious meals at home",
+    "Rice is a common food in many countries",
+    "We should drink enough water every day",
+    "Fresh vegetables are good for our health",
+    "The restaurant serves delicious Indian food",
+    "Cooking at home can be enjoyable",
+    "Breakfast is an important meal of the day",
+    "I enjoy drinking tea in the evening",
+    "My favorite food is vegetable biryani",
+    "Healthy eating improves physical fitness",
+    "People use different spices in Indian cooking",
+    "A balanced diet provides energy to the body",
+    "Fruits contain natural vitamins and minerals",
+    "The chef prepares food in the kitchen",
+    "We bought fresh vegetables from the market",
+    "Milk contains calcium for strong bones",
+    "Eating too much sugar is unhealthy",
+    "Good nutrition supports a healthy lifestyle",
+    "We planned a trip to the mountains",
+    "Many people travel by train every day",
+    "Airplanes connect different countries",
+    "The train arrived at the station on time",
+    "Tourists enjoy visiting historical places",
+    "I want to explore different cities",
+    "Road trips are fun with friends",
+    "The bus stops near the university",
+    "Traveling helps people learn about new cultures",
+    "We booked our hotel before the journey",
+    "The airport was crowded in the morning",
+    "People use maps to find directions",
+    "The journey was long but enjoyable",
+    "Tourists take photographs of beautiful places",
+    "Public transportation reduces traffic congestion",
+    "We visited a beautiful beach last summer",
+    "The mountain road was narrow and dangerous",
+    "Travel planning makes journeys more comfortable",
+    "Many families enjoy traveling during holidays",
+    "Exploring new places creates wonderful memories",
+    "Employees attend meetings in the office",
+    "Good communication improves teamwork",
+    "Managers assign tasks to their team members",
+    "Working together helps solve difficult problems",
+    "Time management improves daily productivity",
+    "A professional should continue learning new skills",
+    "Companies use technology to improve their services",
+    "Every project requires proper planning",
+    "Team members share ideas during meetings",
+    "Experience helps people become better professionals",
+    "A good leader supports the entire team",
+    "Employees should maintain a healthy work life balance",
+    "Problem solving is an important professional skill",
+    "Successful projects require teamwork and dedication",
+    "People should communicate clearly at work",
+    "Developers test their software before releasing it",
+    "A good presentation explains ideas clearly",
+    "Planning helps complete tasks on time",
+    "Learning from mistakes improves professional growth",
+    "Hard work and consistency lead to success",
+    "Water boils at one hundred degrees Celsius",
+    "The human body contains many different organs",
+    "Gravity pulls objects toward the earth",
+    "The moon revolves around the earth",
+    "Plants produce food through photosynthesis",
+    "Light travels faster than sound",
+    "The human brain controls the nervous system",
+    "Electricity powers many modern devices",
+    "Scientists conduct experiments to test their ideas",
+    "The solar system contains eight planets",
+    "Atoms are the basic units of matter",
+    "Oxygen is necessary for human survival",
+    "The heart pumps blood throughout the body",
+    "Scientific research helps discover new knowledge",
+    "Energy cannot be created or destroyed",
+    "The earth has different climate zones",
+    "Sound travels through different materials",
+    "Space exploration helps us understand the universe",
+    "Vaccines help protect people from diseases",
+    "my name is red john",
+    "I feel happy when I meet my friends",
+    "Kindness makes the world a better place",
+    "Family members support each other during difficult times",
+    "Helping others gives me great satisfaction",
+    "Everyone deserves respect and kindness",
+    "I feel excited about learning something new",
+    "Good friendships make life more enjoyable",
+    "People should listen to each other carefully",
+    "A positive attitude helps overcome challenges",
+    "I feel proud of my achievements",
+    "Honesty is important in every relationship",
+    "Spending time with family makes me happy",
+    "Everyone makes mistakes while learning",
+    "Patience helps people handle difficult situations",
+    "Small acts of kindness can make a difference",
+    "I enjoy spending time with my loved ones",
+    "Respecting others creates strong relationships",
+    "Life becomes easier when people help each other",
+    "A smile can make someone feel better",
+    "Confidence helps people achieve their goals"
+]
+print("Total sentences:", len(corpus))
+tokenizer = Tokenizer()
+tokenizer.fit_on_texts(corpus)
+vocab_size = len(tokenizer.word_index) + 1
+print("Vocabulary size:", vocab_size)
+sequences = []
+for sentence in corpus:
+    words = tokenizer.texts_to_sequences([sentence])[0]
+    for i in range(1, len(words)):
+        sequences.append(words[:i+1])
+print("Total sequences:", len(sequences))
+for seq in sequences[:5]:
+    print(tokenizer.sequences_to_texts([seq])[0])
+max_length = max(len(seq) for seq in sequences)
+sequences = pad_sequences(sequences, maxlen=max_length, padding="pre")
+X = sequences[:, :-1]
+y = sequences[:, -1]
+print("X shape:", X.shape)
+print("y shape:", y.shape)
+model = Sequential([
+    Embedding(vocab_size, 32),
+    LSTM(96),
+    Dense(vocab_size, activation="softmax")
+])
+model.summary()
+model.compile(
+    optimizer="adam",
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"]
+)
+history = model.fit(X, y, epochs=150, batch_size=16)
+print("Training completed!")
+plt.plot(history.history["loss"], label="Loss")
+plt.plot(history.history["accuracy"], label="Accuracy")
+plt.xlabel("Epochs")
+plt.ylabel("Value")
+plt.title("LSTM Training Performance")
+plt.legend()
+plt.show()
+def predict_next_word(text):
+    seq = tokenizer.texts_to_sequences([text])
+    seq = pad_sequences(seq, maxlen=X.shape[1], padding="pre")
+    prediction = model.predict(seq, verbose=0)
+    word_id = np.argmax(prediction)
+    word = tokenizer.index_word.get(word_id, "<unknown>")
+    print("Input:", text)
+    print("Next word:", word)
+predict_next_word("my name")
