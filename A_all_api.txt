@@ -1,0 +1,1449 @@
+--------------------------------------------------
+1. Student Result Management API
+------------------------------------------------
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("student_result.json")
+
+app=FastAPI(title="Student Result Management API")
+
+class Student(BaseModel):
+    name:str
+    marks:float=Field(ge=0,description="Marks Must Be Greater Than Or Equal To 0")
+    total_marks:float=Field(gt=0,description="Total Marks Must Be Greater Than 0")
+
+def read_students():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_students(students):
+    with open(DATA_FILE,"w") as file:
+        json.dump(students,file,indent=4)
+
+@app.post("/students")
+def add_student(student:Student):
+    students=read_students()
+
+    if any(s["id"]==student.id for s in students):
+        raise HTTPException(status_code=409,detail="Student ID Already Exists")
+
+    if student.marks>student.total_marks:
+        raise HTTPException(status_code=422,detail="Marks Cannot Be Greater Than Total Marks")
+
+    new_id=max((s["id"] for s in students),default=0)+1
+
+    new_student={"id":new_id,**student.dict()}
+
+    students.append(new_student)
+
+    write_students(students)
+
+    print(f"Student {student.name} Added Successfully")
+
+    return {"message":f"Student {student.name} Added","Student":new_student}
+
+@app.get("/students")
+def get_students():
+    students=read_students()
+
+    passed_students=[s for s in students if (s["marks"]/s["total_marks"])*100>70]
+
+    return passed_students
+
+@app.put("/students/{student_id}")
+def update_student(student_id:int,student:Student):
+    students=read_students()
+
+    if student.marks>student.total_marks:
+        raise HTTPException(status_code=422,detail="Marks Cannot Be Greater Than Total Marks")
+
+    updated_student=None
+
+    for s in students:
+        if s["id"]==student_id:
+            s["name"]=student.name
+            s["marks"]=student.marks
+            s["total_marks"]=student.total_marks
+            updated_student=s
+            break
+
+    if updated_student is None:
+        raise HTTPException(status_code=404,detail=f"Student ID {student_id} Not Found")
+
+    write_students(students)
+
+    return {"message":f"Student ID {student_id} Updated Successfully","Student":updated_student}
+
+=============================JSON==============================
+[
+    {
+        "id": 1,
+        "name": "Rahul",
+        "marks": 85,
+        "total_marks": 100
+    },
+    {
+        "id": 2,
+        "name": "Amit",
+        "marks": 65,
+        "total_marks": 100
+    },
+    {
+        "id": 3,
+        "name": "Priya",
+        "marks": 90,
+        "total_marks": 100
+    },
+    {
+        "id": 4,
+        "name": "Het",
+        "marks": 70,
+        "total_marks": 100
+    }
+]
+
+
+
+-------------------------------------------------------------------------------------------------
+4. Library Book Management API]
+----------------------------------------------------------------------------------------------
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("library_books.json")
+
+app=FastAPI(title="Library Book Management API")
+
+class Book(BaseModel):
+    title:str
+    author:str
+    available_copies:int=Field(ge=0,description="Available Copies Must Be Greater Than Or Equal To 0")
+
+class UpdateBook(BaseModel):
+    available_copies:int=Field(ge=0,description="Available Copies Must Be Greater Than Or Equal To 0")
+
+def read_books():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_books(books):
+    with open(DATA_FILE,"w") as file:
+        json.dump(books,file,indent=4)
+
+@app.post("/books")
+def add_books(book:Book):
+    books=read_books()
+
+    new_id=max((b["id"] for b in books),default=0)+1
+
+    new_book={"id":new_id,**book.dict()}
+
+    books.append(new_book)
+
+    write_books(books)
+
+    print(f"Book {book.title} Added Successfully")
+
+    return {"message":f"Book {book.title} Added","Book":new_book}
+
+@app.patch("/books/{book_id}")
+def update_books(book_id:int,book:UpdateBook):
+    books=read_books()
+
+    updated_book=None
+
+    for b in books:
+        if b["id"]==book_id:
+
+            if b["available_copies"]==0:
+                raise HTTPException(status_code=409,detail="Book Currently Unavailable")
+
+            b["available_copies"]=book.available_copies
+            updated_book=b
+            break
+
+    if updated_book is None:
+        raise HTTPException(status_code=404,detail=f"Book ID {book_id} Not Found")
+
+    write_books(books)
+
+    return {"message":f"Book ID {book_id} Updated Successfully","Book":updated_book}
+
+@app.get("/books")
+def get_books():
+    books=read_books()
+
+    available_books=[b for b in books if b["available_copies"]>0]
+
+    return available_books
+
+
+=========Json===========
+[
+    {
+        "id": 1,
+        "title": "Python Programming",
+        "author": "John",
+        "available_copies": 5
+    },
+    {
+        "id": 2,
+        "title": "Java Programming",
+        "author": "James",
+        "available_copies": 3
+    },
+    {
+        "id": 3,
+        "title": "C Programming",
+        "author": "Dennis",
+        "available_copies": 0
+    },
+    {
+        "id": 4,
+        "title": "Web Development",
+        "author": "David",
+        "available_copies": 8
+    }
+]
+
+
+=======================================
+5. Movie Rating API
+
+==========================
+
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("movie_ratings.json")
+
+app=FastAPI(title="Movie Rating API")
+
+class Movie(BaseModel):
+    id:int
+    movie_name:str
+    genre:str
+    rating:float=Field(ge=0,le=10)
+
+def read_movies():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_movies(movies):
+    with open(DATA_FILE,"w") as file:
+        json.dump(movies,file,indent=4)
+
+@app.post("/movies")
+def add_movie(movie:Movie):
+    movies=read_movies()
+
+    if movie.genre.strip()=="":
+        raise HTTPException(status_code=400,detail="Genre cannot be empty")
+
+    if movie.movie_name.strip()=="":
+        raise HTTPException(status_code=400,detail="Movie name cannot be empty")
+
+    for m in movies:
+        if m["id"]==movie.id:
+            raise HTTPException(status_code=409,detail="Movie ID already exists")
+
+    movies.append(movie.model_dump())
+    write_movies(movies)
+
+    return {"message":"Movie added successfully","movie":movie}
+
+@app.get("/movies/rating")
+def get_movies_by_rating():
+    movies=read_movies()
+
+    result=[
+        m for m in movies
+        if m["rating"]>8
+    ]
+
+    if not result:
+        raise HTTPException(status_code=404,detail="No movies found with rating greater than 8")
+
+    return result
+
+@app.get("/movies/sorted")
+def get_sorted_movies():
+    movies=read_movies()
+
+    if not movies:
+        raise HTTPException(status_code=404,detail="No movies found")
+
+    result=sorted(movies,key=lambda x:x["rating"],reverse=True)
+
+    return result
+
+@app.get("/movies/genre/{genre}")
+def get_movies_by_genre(genre:str):
+    if genre.strip()=="":
+        raise HTTPException(status_code=400,detail="Genre cannot be empty")
+
+    movies=read_movies()
+
+    result=[
+        m for m in movies
+        if m["genre"].lower()==genre.lower()
+    ]
+
+    if not result:
+        raise HTTPException(status_code=400,detail="Invalid genre")
+
+    return result
+
+Run : uvicorn main:app --reload
+API EXample : http://127.0.0.1:8000
+
+
+
+========================================
+6. Customer Purchase Management API
+=========================================
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("customer_purchases.json")
+
+app=FastAPI(title="Customer Purchase Management API")
+
+class Purchase(BaseModel):
+    customer_name:str
+    product_name:str
+    quantity:int=Field(gt=0,description="Quantity Must Be Greater Than 0")
+
+def read_purchases():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_purchases(purchases):
+    with open(DATA_FILE,"w") as file:
+        json.dump(purchases,file,indent=4)
+
+@app.post("/purchases")
+def add_purchase(purchase:Purchase):
+    purchases=read_purchases()
+
+    if not purchase.customer_name.strip() or purchase.customer_name.strip().isdigit():
+        raise HTTPException(status_code=400,detail="Invalid Customer Name")
+
+    new_id=max((p["id"] for p in purchases),default=0)+1
+
+    new_purchase={"id":new_id,**purchase.dict()}
+
+    purchases.append(new_purchase)
+
+    write_purchases(purchases)
+
+    print(f"Purchase By {purchase.customer_name} Added Successfully")
+
+    return {"message":f"Purchase By {purchase.customer_name} Added","Purchase":new_purchase}
+
+@app.get("/purchases/total")
+def get_total_quantity():
+    purchases=read_purchases()
+
+    if len(purchases)==0:
+        raise HTTPException(status_code=404,detail="No Purchase Records Found")
+
+    customer_total={}
+
+    for p in purchases:
+        name=p["customer_name"]
+
+        if name not in customer_total:
+            customer_total[name]=0
+
+        customer_total[name]+=p["quantity"]
+
+    return customer_total
+
+@app.delete("/purchases/{purchase_id}")
+def delete_purchase(purchase_id:int):
+    purchases=read_purchases()
+
+    updated_purchase=[p for p in purchases if p["id"]!=purchase_id]
+
+    if len(updated_purchase)==len(purchases):
+        raise HTTPException(status_code=404,detail=f"Purchase ID {purchase_id} Not Found")
+
+    write_purchases(updated_purchase)
+
+    return {"message":f"Purchase ID {purchase_id} Deleted Successfully"}
+
+==================JSON=================
+[
+    {
+        "id": 1,
+        "customer_name": "Rahul",
+        "product_name": "Laptop",
+        "quantity": 2
+    },
+    {
+        "id": 2,
+        "customer_name": "Amit",
+        "product_name": "Mobile",
+        "quantity": 3
+    },
+    {
+        "id": 3,
+        "customer_name": "Rahul",
+        "product_name": "Mouse",
+        "quantity": 5
+    },
+    {
+        "id": 4,
+        "customer_name": "Priya",
+        "product_name": "Keyboard",
+        "quantity": 1
+    }
+]
+
+
+====================================
+7. Bank Account Management API
+=================================
+
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("bank_accounts.json")
+
+app=FastAPI(title="Bank Account Management API")
+
+class BankAccount(BaseModel):
+    account_id:int
+    customer_name:str
+    balance:float=Field(ge=0,description="Balance Must Be Greater Than Or Equal To 0")
+
+class Deposit(BaseModel):
+    amount:float=Field(gt=0,description="Deposit Amount Must Be Greater Than 0")
+
+def read_accounts():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_accounts(accounts):
+    with open(DATA_FILE,"w") as file:
+        json.dump(accounts,file,indent=4)
+
+@app.post("/accounts")
+def add_account(account:BankAccount):
+    accounts=read_accounts()
+
+    if any(a["account_id"]==account.account_id for a in accounts):
+        raise HTTPException(status_code=409,detail="Account ID Already Exists")
+
+    new_account=account.dict()
+
+    accounts.append(new_account)
+
+    write_accounts(accounts)
+
+    print(f"Account {account.account_id} Created Successfully")
+
+    return {"message":f"Account {account.account_id} Created","Account":new_account}
+
+@app.patch("/accounts/{account_id}/deposit")
+def deposit_amount(account_id:int,deposit:Deposit):
+    accounts=read_accounts()
+
+    updated_account=None
+
+    for a in accounts:
+        if a["account_id"]==account_id:
+            a["balance"]+=deposit.amount
+            updated_account=a
+            break
+
+    if updated_account is None:
+        raise HTTPException(status_code=404,detail=f"Account ID {account_id} Not Found")
+
+    write_accounts(accounts)
+
+    return {"message":f"Amount Deposited Successfully","Account":updated_account}
+
+@app.get("/accounts/{account_id}")
+def get_account(account_id:int):
+    accounts=read_accounts()
+
+    for a in accounts:
+        if a["account_id"]==account_id:
+            return a
+
+    raise HTTPException(status_code=404,detail=f"Account ID {account_id} Not Found")
+
+=======================JSON=================
+[
+    {
+        "account_id": 101,
+        "customer_name": "Rahul",
+        "balance": 5000
+    },
+    {
+        "account_id": 102,
+        "customer_name": "Amit",
+        "balance": 10000
+    },
+    {
+        "account_id": 103,
+        "customer_name": "Priya",
+        "balance": 7500
+    }
+]
+
+=================================
+8. Attendance Management API
+
+================================
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("student_attendance.json")
+
+app=FastAPI(title="Attendance Management API")
+
+class Attendance(BaseModel):
+    id:int
+    student_name:str
+    total_classes:int
+    present_classes:int=Field(ge=0,description="Present Classes Must Be Greater Than Or Equal To 0")
+
+def read_attendance():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_attendance(attendance):
+    with open(DATA_FILE,"w") as file:
+        json.dump(attendance,file,indent=4)
+
+@app.post("/attendance")
+def add_attendance(attendance:Attendance):
+    students=read_attendance()
+
+    if any(s["id"]==attendance.id for s in students):
+        raise HTTPException(status_code=409,detail="Student ID Already Exists")
+
+    if attendance.total_classes==0:
+        raise HTTPException(status_code=400,detail="Total Classes Cannot Be Zero")
+
+    if attendance.total_classes<0:
+        raise HTTPException(status_code=422,detail="Total Classes Cannot Be Negative")
+
+    if attendance.present_classes>attendance.total_classes:
+        raise HTTPException(status_code=422,detail="Present Classes Cannot Be Greater Than Total Classes")
+
+    new_student=attendance.dict()
+
+    students.append(new_student)
+
+    write_attendance(students)
+
+    print(f"Attendance For {attendance.student_name} Added Successfully")
+
+    return {"message":f"Attendance For {attendance.student_name} Added","Student":new_student}
+
+@app.get("/attendance")
+def get_attendance():
+    students=read_attendance()
+
+    result=[]
+
+    for s in students:
+        percentage=round((s["present_classes"]/s["total_classes"])*100,2)
+
+        result.append({
+            "id":s["id"],
+            "student_name":s["student_name"],
+            "total_classes":s["total_classes"],
+            "present_classes":s["present_classes"],
+            "attendance_percentage":percentage
+        })
+
+    return result
+
+@app.get("/attendance/below75")
+def get_below_attendance():
+    students=read_attendance()
+
+    result=[]
+
+    for s in students:
+        percentage=(s["present_classes"]/s["total_classes"])*100
+
+        if percentage<75:
+            result.append({
+                "id":s["id"],
+                "student_name":s["student_name"],
+                "total_classes":s["total_classes"],
+                "present_classes":s["present_classes"],
+                "attendance_percentage":round(percentage,2)
+            })
+
+    if len(result)==0:
+        raise HTTPException(status_code=404,detail="No Students Have Attendance Below 75%")
+
+    return result
+
+====JSON=======
+[
+    {
+        "id": 1,
+        "student_name": "Rahul",
+        "total_classes": 100,
+        "present_classes": 85
+    },
+    {
+        "id": 2,
+        "student_name": "Amit",
+        "total_classes": 100,
+        "present_classes": 65
+    },
+    {
+        "id": 3,
+        "student_name": "Priya",
+        "total_classes": 80,
+        "present_classes": 70
+    },
+    {
+        "id": 4,
+        "student_name": "Het",
+        "total_classes": 100,
+        "present_classes": 70
+    }
+]
+
+====================================
+9. Restaurant Order Management API
+
+========================================
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("restaurant_orders.json")
+
+app=FastAPI(title="Restaurant Order Management API")
+
+class Order(BaseModel):
+    customer_name:str
+    food_item:str
+    quantity:int=Field(gt=0,le=50,description="Quantity Must Be Between 1 And 50")
+    price_per_item:float
+
+class UpdateOrder(BaseModel):
+    quantity:int=Field(gt=0,le=50,description="Quantity Must Be Between 1 And 50")
+
+def read_orders():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_orders(orders):
+    with open(DATA_FILE,"w") as file:
+        json.dump(orders,file,indent=4)
+
+@app.post("/orders")
+def add_order(order:Order):
+    orders=read_orders()
+
+    if order.price_per_item<=0:
+        raise HTTPException(status_code=400,detail="Price Per Item Must Be Greater Than 0")
+
+    new_id=max((o["order_id"] for o in orders),default=0)+1
+
+    new_order={"order_id":new_id,**order.dict()}
+
+    orders.append(new_order)
+
+    write_orders(orders)
+
+    print(f"Order {new_id} Added Successfully")
+
+    return {"message":f"Order {new_id} Added Successfully","Order":new_order}
+
+@app.get("/orders")
+def get_orders():
+    orders=read_orders()
+
+    result=[]
+
+    for o in orders:
+        total_bill=o["quantity"]*o["price_per_item"]
+
+        result.append({
+            "order_id":o["order_id"],
+            "customer_name":o["customer_name"],
+            "food_item":o["food_item"],
+            "quantity":o["quantity"],
+            "price_per_item":o["price_per_item"],
+            "total_bill":round(total_bill,2)
+        })
+
+    return result
+
+@app.patch("/orders/{order_id}")
+def update_order(order_id:int,order:UpdateOrder):
+    orders=read_orders()
+
+    updated_order=None
+
+    for o in orders:
+        if o["order_id"]==order_id:
+            o["quantity"]=order.quantity
+            updated_order=o
+            break
+
+    if updated_order is None:
+        raise HTTPException(status_code=404,detail=f"Order ID {order_id} Not Found")
+
+    write_orders(orders)
+
+    return {"message":f"Order ID {order_id} Updated Successfully","Order":updated_order}
+
+=========JSON===========
+[
+    {
+        "order_id": 1,
+        "customer_name": "Rahul",
+        "food_item": "Pizza",
+        "quantity": 2,
+        "price_per_item": 250
+    },
+    {
+        "order_id": 2,
+        "customer_name": "Amit",
+        "food_item": "Burger",
+        "quantity": 3,
+        "price_per_item": 120
+    },
+    {
+        "order_id": 3,
+        "customer_name": "Priya",
+        "food_item": "Pasta",
+        "quantity": 1,
+        "price_per_item": 180
+    },
+    {
+        "order_id": 4,
+        "customer_name": "Het",
+        "food_item": "Sandwich",
+        "quantity": 2,
+        "price_per_item": 100
+    }
+]
+==============================
+10. Vehicle Management API
+================================
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("vehicle_management.json")
+
+app=FastAPI(title="Vehicle Management API")
+
+class Vehicle(BaseModel):
+    vehicle_name:str
+    vehicle_type:str
+    price:float=Field(ge=0,description="Vehicle Price Must Be Greater Than Or Equal To 0")
+
+def read_vehicles():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_vehicles(vehicles):
+    with open(DATA_FILE,"w") as file:
+        json.dump(vehicles,file,indent=4)
+
+@app.post("/vehicles")
+def add_vehicle(vehicle:Vehicle):
+    vehicles=read_vehicles()
+
+    new_id=max((v["id"] for v in vehicles),default=0)+1
+
+    new_vehicle={"id":new_id,**vehicle.dict()}
+
+    vehicles.append(new_vehicle)
+
+    write_vehicles(vehicles)
+
+    print(f"Vehicle {vehicle.vehicle_name} Added Successfully")
+
+    return {"message":f"Vehicle {vehicle.vehicle_name} Added","Vehicle":new_vehicle}
+
+@app.get("/vehicles/range")
+def get_vehicles(min_price:float,max_price:float):
+    vehicles=read_vehicles()
+
+    if min_price>max_price:
+        raise HTTPException(status_code=400,detail="Minimum Price Cannot Be Greater Than Maximum Price")
+
+    result=[v for v in vehicles if min_price<=v["price"]<=max_price]
+
+    if len(result)==0:
+        raise HTTPException(status_code=404,detail="No Vehicles Found Within This Price Range")
+
+    return result
+
+@app.put("/vehicles/{vehicle_id}")
+def update_vehicle(vehicle_id:int,vehicle:Vehicle):
+    vehicles=read_vehicles()
+
+    updated_vehicle=None
+
+    for v in vehicles:
+        if v["id"]==vehicle_id:
+            v["vehicle_name"]=vehicle.vehicle_name
+            v["vehicle_type"]=vehicle.vehicle_type
+            v["price"]=vehicle.price
+            updated_vehicle=v
+            break
+
+    if updated_vehicle is None:
+        raise HTTPException(status_code=404,detail=f"Vehicle ID {vehicle_id} Not Found")
+
+    write_vehicles(vehicles)
+
+    return {"message":f"Vehicle ID {vehicle_id} Updated Successfully","Vehicle":updated_vehicle}
+
+========JSON==============
+[
+    {
+        "id": 1,
+        "vehicle_name": "Hyundai Creta",
+        "vehicle_type": "SUV",
+        "price": 1200000
+    },
+    {
+        "id": 2,
+        "vehicle_name": "Maruti Swift",
+        "vehicle_type": "Hatchback",
+        "price": 700000
+    },
+    {
+        "id": 3,
+        "vehicle_name": "Honda City",
+        "vehicle_type": "Sedan",
+        "price": 1100000
+    },
+    {
+        "id": 4,
+        "vehicle_name": "Tata Nexon",
+        "vehicle_type": "SUV",
+        "price": 950000
+    }
+]
+
+===================================
+11. Inventory Stock Management API
+===================================
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("inventory_stock.json")
+
+app=FastAPI(title="Inventory Stock Management API")
+
+class Inventory(BaseModel):
+    item_name:str
+    stock_quantity:int=Field(ge=0,le=10000,description="Stock Quantity Must Be Between 0 And 10000")
+    minimum_stock:int=Field(ge=0,description="Minimum Stock Must Be Greater Than Or Equal To 0")
+
+class UpdateStock(BaseModel):
+    stock_quantity:int=Field(ge=0,le=10000,description="Stock Quantity Must Be Between 0 And 10000")
+
+def read_inventory():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_inventory(inventory):
+    with open(DATA_FILE,"w") as file:
+        json.dump(inventory,file,indent=4)
+
+@app.post("/inventory")
+def add_inventory(item:Inventory):
+    inventory=read_inventory()
+
+    if item.minimum_stock>10000:
+        raise HTTPException(status_code=400,detail="Minimum Stock Cannot Be Greater Than 10000")
+
+    new_id=max((i["id"] for i in inventory),default=0)+1
+
+    new_item={"id":new_id,**item.dict()}
+
+    inventory.append(new_item)
+
+    write_inventory(inventory)
+
+    print(f"Item {item.item_name} Added Successfully")
+
+    return {"message":f"Item {item.item_name} Added","Item":new_item}
+
+@app.get("/inventory/low-stock")
+def get_low_stock():
+    inventory=read_inventory()
+
+    result=[i for i in inventory if i["stock_quantity"]<i["minimum_stock"]]
+
+    return result
+
+@app.patch("/inventory/{item_id}")
+def update_stock(item_id:int,stock:UpdateStock):
+    inventory=read_inventory()
+
+    updated_item=None
+
+    for i in inventory:
+        if i["id"]==item_id:
+            i["stock_quantity"]=stock.stock_quantity
+            updated_item=i
+            break
+
+    if updated_item is None:
+        raise HTTPException(status_code=404,detail=f"Item ID {item_id} Not Found")
+
+    write_inventory(inventory)
+
+    return {"message":f"Item ID {item_id} Stock Updated Successfully","Item":updated_item}
+
+==============JSON=============
+[
+    {
+        "id": 1,
+        "item_name": "Laptop",
+        "stock_quantity": 50,
+        "minimum_stock": 20
+    },
+    {
+        "id": 2,
+        "item_name": "Mouse",
+        "stock_quantity": 5,
+        "minimum_stock": 10
+    },
+    {
+        "id": 3,
+        "item_name": "Keyboard",
+        "stock_quantity": 8,
+        "minimum_stock": 15
+    },
+    {
+        "id": 4,
+        "item_name": "Monitor",
+        "stock_quantity": 30,
+        "minimum_stock": 10
+    }
+]
+
+================================
+12. Course Registration API
+=================================
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("course_registrations.json")
+
+app=FastAPI(title="Course Registration API")
+
+class Course(BaseModel):
+    course_id:int
+    course_name:str
+    student_name:str
+    credits:int=Field(ge=1,le=6,description="Credits Must Be Between 1 And 6")
+
+def read_courses():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_courses(courses):
+    with open(DATA_FILE,"w") as file:
+        json.dump(courses,file,indent=4)
+
+@app.post("/courses")
+def add_course(course:Course):
+    courses=read_courses()
+
+    if any(c["course_id"]==course.course_id and c["student_name"].lower()==course.student_name.lower() for c in courses):
+        raise HTTPException(status_code=409,detail="Student Already Registered For This Course")
+
+    new_course=course.dict()
+
+    courses.append(new_course)
+
+    write_courses(courses)
+
+    print(f"Student {course.student_name} Registered Successfully")
+
+    return {"message":f"Student {course.student_name} Registered For {course.course_name}","Registration":new_course}
+
+@app.get("/courses/{course_id}")
+def get_students(course_id:int):
+    courses=read_courses()
+
+    result=[c for c in courses if c["course_id"]==course_id]
+
+    if len(result)==0:
+        raise HTTPException(status_code=404,detail=f"Course ID {course_id} Not Found")
+
+    return result
+
+@app.delete("/courses/{course_id}/{student_name}")
+def delete_registration(course_id:int,student_name:str):
+    courses=read_courses()
+
+    updated_courses=[c for c in courses if not(c["course_id"]==course_id and c["student_name"].lower()==student_name.lower())]
+
+    if len(updated_courses)==len(courses):
+        raise HTTPException(status_code=404,detail="Course ID Or Student Registration Not Found")
+
+    write_courses(updated_courses)
+
+    return {"message":f"Registration Of {student_name} For Course ID {course_id} Cancelled Successfully"}
+
+============JSON================
+
+[
+    {
+        "course_id": 101,
+        "course_name": "Python Programming",
+        "student_name": "Rahul",
+        "credits": 4
+    },
+    {
+        "course_id": 101,
+        "course_name": "Python Programming",
+        "student_name": "Amit",
+        "credits": 4
+    },
+    {
+        "course_id": 102,
+        "course_name": "Java Programming",
+        "student_name": "Priya",
+        "credits": 3
+    },
+    {
+        "course_id": 103,
+        "course_name": "Web Development",
+        "student_name": "Het",
+        "credits": 5
+    }
+]
+
+===============================
+13. Expense Tracker API
+==================================
+1.IRIS/
+│
+├── iris.pkl
+└── main.py
+
+
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("expense_tracker.json")
+
+app=FastAPI(title="Expense Tracker API")
+
+class Expense(BaseModel):
+    category:str
+    description:str
+    amount:float=Field(gt=0,description="Expense Amount Must Be Greater Than 0")
+
+def read_expenses():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_expenses(expenses):
+    with open(DATA_FILE,"w") as file:
+        json.dump(expenses,file,indent=4)
+
+@app.post("/expenses")
+def add_expense(expense:Expense):
+    expenses=read_expenses()
+
+    new_id=max((e["id"] for e in expenses),default=0)+1
+
+    new_expense={"id":new_id,**expense.dict()}
+
+    expenses.append(new_expense)
+
+    write_expenses(expenses)
+
+    print(f"Expense {expense.category} Added Successfully")
+
+    return {"message":f"Expense {expense.category} Added","Expense":new_expense}
+
+@app.get("/expenses/total")
+def get_total_expenses():
+    expenses=read_expenses()
+
+    if len(expenses)==0:
+        raise HTTPException(status_code=404,detail="No Expense Records Found")
+
+    category_total={}
+
+    for e in expenses:
+        category=e["category"]
+
+        if category not in category_total:
+            category_total[category]=0
+
+        category_total[category]+=e["amount"]
+
+    return category_total
+
+@app.get("/expenses/filter")
+def get_filtered_expenses(amount:str):
+    expenses=read_expenses()
+
+    try:
+        filter_amount=float(amount)
+    except ValueError:
+        raise HTTPException(status_code=400,detail="Amount Must Be A Valid Numeric Value")
+
+    result=[e for e in expenses if e["amount"]>filter_amount]
+
+    if len(result)==0:
+        raise HTTPException(status_code=404,detail="No Expenses Found Greater Than Given Amount")
+
+    return result
+
+@app.get("/expenses/category/{category}")
+def get_category_expenses(category:str):
+    expenses=read_expenses()
+
+    result=[e for e in expenses if e["category"].lower()==category.lower()]
+
+    if len(result)==0:
+        raise HTTPException(status_code=404,detail=f"Category {category} Not Found")
+
+    return result
+
+==================JSON-============
+[
+    {
+        "id": 1,
+        "category": "Food",
+        "description": "Lunch",
+        "amount": 250
+    },
+    {
+        "id": 2,
+        "category": "Travel",
+        "description": "Bus Ticket",
+        "amount": 100
+    },
+    {
+        "id": 3,
+        "category": "Food",
+        "description": "Dinner",
+        "amount": 350
+    },
+    {
+        "id": 4,
+        "category": "Shopping",
+        "description": "Clothes",
+        "amount": 1500
+    },
+    {
+        "id": 5,
+        "category": "Travel",
+        "description": "Auto Fare",
+        "amount": 150
+    }
+]
+
+==========================
+14. IRIS API 
+=============================
+import pickle
+import numpy as np
+from fastapi import FastAPI,HTTPException
+from pydantic import BaseModel
+
+app=FastAPI(title="IRIS Prediction API")
+
+with open("iris.pkl","rb") as file:
+    model=pickle.load(file)
+
+class Iris(BaseModel):
+    sepal_length:float
+    sepal_width:float
+    petal_length:float
+    petal_width:float
+
+@app.get("/")
+def home():
+    return {"message":"IRIS API is working"}
+
+@app.post("/predict")
+def predict(data:Iris):
+    try:
+        input_data=np.array([[
+            data.sepal_length,
+            data.sepal_width,
+            data.petal_length,
+            data.petal_width
+        ]])
+
+        prediction=model.predict(input_data)
+
+        result=str(prediction[0])
+
+        return {
+            "prediction":result
+        }
+
+    except Exception as e:
+        raise HTTPException(status_code=500,detail=str(e))
+
+(Install Required Library)
+pip install fastapi uvicorn numpy scikit-learn
+
+Run : uvicorn main:app --reload
+
+Example : Uvicorn running on http://127.0.0.1:8000
+
+=============================
+14. Package API 
+==============================
+
+2. package/
+│
+├── package.pkl
+└── main.py
+
+import pickle
+import numpy as np
+from fastapi import FastAPI,HTTPException
+from pydantic import BaseModel
+
+app=FastAPI(title="Package Prediction API")
+
+with open("package.pkl","rb") as file:
+    model=pickle.load(file)
+
+class Package(BaseModel):
+    feature1:float
+    feature2:float
+    feature3:float
+    feature4:float
+
+@app.get("/")
+def home():
+    return {"message":"Package API is working"}
+
+@app.post("/predict")
+def predict(data:Package):
+    try:
+        input_data=np.array([[
+            data.feature1,
+            data.feature2,
+            data.feature3,
+            data.feature4
+        ]])
+
+        prediction=model.predict(input_data)
+
+        return {
+            "prediction":str(prediction[0])
+        }
+
+    except Exception as e:
+        raise HTTPException(status_code=500,detail=str(e))
+
+
+Install Library : pip install fastapi uvicorn numpy scikit-learn 
+
+Run  : uvicorn main:app --reload
+
+Check In Postman : http://127.0.0.1:8000/
+
+
+========================
+2 : . Employee Salary Management API
+=========================
+
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("employee_salary.json")
+
+app=FastAPI(title="Employee Salary Management API")
+
+class Employee(BaseModel):
+    id:int
+    name:str
+    department:str
+    basic_salary:float=Field(gt=0)
+
+def read_employees():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_employees(employees):
+    with open(DATA_FILE,"w") as file:
+        json.dump(employees,file,indent=4)
+
+@app.post("/employees")
+def add_employee(employee:Employee):
+    employees=read_employees()
+
+    if employee.department.strip()=="":
+        raise HTTPException(status_code=400,detail="Department name cannot be empty")
+
+    for emp in employees:
+        if emp["id"]==employee.id:
+            raise HTTPException(status_code=409,detail="Employee ID already exists")
+
+    employees.append(employee.model_dump())
+    write_employees(employees)
+
+    return {"message":"Employee added successfully","employee":employee}
+
+@app.get("/employees/annual-salary")
+def get_annual_salary():
+    employees=read_employees()
+
+    if not employees:
+        raise HTTPException(status_code=404,detail="No employee records found")
+
+    result=[]
+
+    for emp in employees:
+        annual_salary=emp["basic_salary"]*12
+
+        result.append({
+            "id":emp["id"],
+            "name":emp["name"],
+            "department":emp["department"],
+            "basic_salary":emp["basic_salary"],
+            "annual_salary":annual_salary
+        })
+
+    return result
+
+@app.delete("/employees/{employee_id}")
+def delete_employee(employee_id:int):
+    employees=read_employees()
+
+    for emp in employees:
+        if emp["id"]==employee_id:
+            employees.remove(emp)
+            write_employees(employees)
+            return {"message":"Employee deleted successfully"}
+
+    raise HTTPException(status_code=404,detail="Employee ID not found")
+
+Run : uvicorn main:app --reload
+
+API URL  : http://127.0.0.1:8000
+
+======================================
+3 Product Discount Management API
+=========================================
+
+import json
+from fastapi import FastAPI,HTTPException
+from pathlib import Path as FilePath
+from pydantic import BaseModel,Field
+
+DATA_FILE=FilePath("product_discount.json")
+
+app=FastAPI(title="Product Discount Management API")
+
+class Product(BaseModel):
+    id:int
+    product_name:str
+    price:float=Field(ge=0)
+    category:str
+
+def read_products():
+    with open(DATA_FILE,"r") as file:
+        return json.load(file)
+
+def write_products(products):
+    with open(DATA_FILE,"w") as file:
+        json.dump(products,file,indent=4)
+
+@app.post("/products")
+def add_product(product:Product):
+    products=read_products()
+
+    if product.product_name.strip()=="":
+        raise HTTPException(status_code=400,detail="Product name cannot be empty")
+
+    for p in products:
+        if p["id"]==product.id:
+            raise HTTPException(status_code=409,detail="Product ID already exists")
+
+    products.append(product.model_dump())
+    write_products(products)
+
+    return {"message":"Product added successfully","product":product}
+
+@app.get("/products/discount")
+def get_discounted_products():
+    products=read_products()
+
+    if not products:
+        raise HTTPException(status_code=404,detail="No products found")
+
+    result=[]
+
+    for p in products:
+        selling_price=p["price"]-(p["price"]*10/100)
+
+        result.append({
+            "id":p["id"],
+            "product_name":p["product_name"],
+            "price":p["price"],
+            "discount": "10%",
+            "selling_price":round(selling_price,2),
+            "category":p["category"]
+        })
+
+    return result
+
+@app.get("/products/category/{category}")
+def get_products_by_category(category:str):
+    products=read_products()
+
+    result=[
+        p for p in products
+        if p["category"].lower()==category.lower()
+    ]
+
+    if not result:
+        raise HTTPException(status_code=404,detail="No products found in this category")
+
+    return result
+
+Run  : uvicorn main:app --reload
+
+API URL : http://127.0.0.1:8000
