@@ -1,0 +1,117 @@
+# 4. GRU - Text Summarization (Data code ke andar hai)
+import re
+import random
+import numpy as np
+import tensorflow as tf
+import matplotlib.pyplot as plt
+SEED = 42
+random.seed(SEED)
+np.random.seed(SEED)
+tf.random.set_seed(SEED)
+data = [
+    ("heavy rain caused flooding in several streets", "rain caused flooding streets"),
+    ("the city opened a new public library downtown", "city opened new library"),
+    ("doctors advised people to drink clean water", "doctors advised clean water"),
+    ("the school team won the football tournament", "school team won tournament"),
+    ("the company launched a new mobile application", "company launched mobile application"),
+    ("strong winds damaged trees near the highway", "strong winds damaged trees"),
+    ("students planted trees around the college campus", "students planted trees campus"),
+    ("the train arrived twenty minutes behind schedule", "train arrived behind schedule"),
+    ("farmers reported better crop production this season", "farmers reported better production"),
+    ("the hospital introduced free health checkups", "hospital introduced free checkups"),
+    ("the government announced a new education policy", "government announced education policy"),
+    ("the local market remained closed on sunday", "market closed sunday"),
+    ("scientists discovered a new species of frog", "scientists discovered new frog"),
+    ("the restaurant added healthy meals to its menu", "restaurant added healthy meals"),
+    ("a power outage affected homes across the district", "power outage affected homes"),
+    ("the museum displayed paintings by local artists", "museum displayed local paintings"),
+    ("the startup hired ten software engineers this month", "startup hired software engineers"),
+    ("heavy traffic delayed buses during the morning commute", "traffic delayed morning buses"),
+    ("the farmer used solar panels to power irrigation", "farmer used solar panels"),
+    ("the team completed the project before the deadline", "team completed project"),
+    ("the river level increased after overnight rainfall", "river level increased"),
+    ("the library extended its opening hours for students", "library extended opening hours"),
+    ("the coach praised players for their teamwork", "coach praised players teamwork"),
+    ("the council approved repairs for damaged roads", "council approved road repairs"),
+    ("researchers tested a low cost water filter", "researchers tested water filter"),
+    ("the airline cancelled flights because of thick fog", "airline cancelled flights fog"),
+    ("volunteers distributed food to families after the storm", "volunteers distributed food families"),
+    ("the shop offered discounts on school supplies", "shop offered school discounts"),
+    ("the doctor explained ways to prevent seasonal illness", "doctor explained illness prevention"),
+    ("the university organized a workshop on robotics", "university organized robotics workshop"),
+    ("the police rescued hikers trapped by rising water", "police rescued trapped hikers"),
+    ("the new bridge reduced travel time for commuters", "bridge reduced travel time"),
+    ("the company reduced plastic packaging for its products", "company reduced plastic packaging"),
+    ("the athlete broke the national running record", "athlete broke running record"),
+    ("the village received a clean drinking water facility", "village received water facility"),
+    ("the weather department predicted cooler temperatures tomorrow", "department predicted cooler temperatures"),
+    ("the bank introduced digital services for customers", "bank introduced digital services"),
+    ("the children read books during the summer camp", "children read books"),
+    ("the rescue team searched the forest throughout the night", "rescue team searched forest"),
+    ("heavy rain caused flooding so student not come", "rain flooding student absent"),
+]
+print("Number of examples:", len(data))
+STOPWORDS = set("""a an the is are was were be been am i you he she it we they them his her its their our my your
+this that these those of in on at to for from by with about into over after before during around near across
+and or but so because as if then than very too also just will would can could should may might has have had
+do does did there here some any several throughout behind""".split())
+MAX_LEN = 12
+N_FEATURES = 7
+def tokenize(text):
+    return re.findall(r"[a-z0-9]+", text.lower())[:MAX_LEN]
+def features(words):
+    x = np.zeros((MAX_LEN, N_FEATURES), dtype=np.float32)
+    for i, w in enumerate(words):
+        x[i] = [
+            1.0,
+            float(w in STOPWORDS),
+            i / max(len(words) - 1, 1),
+            min(len(w), 12) / 12,
+            float(w.endswith("ed")),
+            float(w.endswith("ing")),
+            float(w.endswith("s")),
+        ]
+    return x
+X = np.zeros((len(data), MAX_LEN, N_FEATURES), dtype=np.float32)
+y = np.zeros((len(data), MAX_LEN, 1), dtype=np.float32)
+mask = np.zeros((len(data), MAX_LEN), dtype=np.float32)
+for row, (text, summary) in enumerate(data):
+    words = tokenize(text)
+    keep = {w[:4] for w in tokenize(summary)}
+    X[row] = features(words)
+    mask[row, :len(words)] = 1
+    for i, w in enumerate(words):
+        y[row, i, 0] = float(w[:4] in keep and w not in STOPWORDS)
+model = tf.keras.Sequential([
+    tf.keras.Input(shape=(MAX_LEN, N_FEATURES)),
+    tf.keras.layers.Bidirectional(tf.keras.layers.GRU(16, return_sequences=True)),
+    tf.keras.layers.Dense(1, activation="sigmoid"),
+])
+model.compile(optimizer=tf.keras.optimizers.Adam(0.01), loss="binary_crossentropy")
+history = model.fit(X, y, sample_weight=mask, batch_size=8, epochs=80, verbose=0)
+print("Final training loss:", round(history.history["loss"][-1], 4))
+plt.plot(history.history["loss"])
+plt.title("GRU keyword selector: training loss")
+plt.xlabel("Epoch")
+plt.ylabel("Loss")
+plt.show()
+def summarize(text):
+    words = tokenize(text)
+    if not words:
+        return ""
+    scores = model.predict(features(words)[None, ...], verbose=0)[0, :len(words), 0]
+    candidates = [i for i, w in enumerate(words) if w not in STOPWORDS]
+    size = 3 if len(candidates) <= 5 else 4
+    best = sorted(candidates, key=lambda i: scores[i], reverse=True)[:size]
+    return " ".join(words[i] for i in sorted(best))
+for s in [
+    "heavy rain caused flooding so student not come",
+    "my brother bought a red bicycle from the market yesterday",
+    "the chef cooked delicious pasta for the guests",
+    "our college will conduct final exams next monday",
+    "a small dog chased the cat across the garden",
+    "engineers repaired the broken water pipeline in Ahmedabad",
+]:
+    print("Input:  ", s)
+    print("Summary:", summarize(s))
+    print("-" * 60)
