@@ -1,0 +1,131 @@
+# 5. GRU - Rain Prediction (ahmedabad_weather.csv)
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+import tensorflow as tf
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import accuracy_score, confusion_matrix
+np.random.seed(42)
+tf.random.set_seed(42)
+weather = pd.read_csv("ahmedabad_weather.csv")
+weather["date"] = pd.to_datetime(weather["date"])
+print(weather.head())
+print("Total records:", len(weather))
+features = ["temp_max", "temp_min", "precipitation", "wind_speed_max"]
+weather = weather.dropna()
+weather["rain_tomorrow"] = (
+    weather["precipitation"].shift(-1) > 0.1
+).astype(int)
+weather = weather.iloc[:-1].copy()
+print(weather.head())
+print("\nRain prediction counts:")
+print(weather["rain_tomorrow"].value_counts())
+plt.figure(figsize=(10, 4))
+plt.plot(weather["date"], weather["temp_max"])
+plt.title("Daily Maximum Temperature")
+plt.xlabel("Date")
+plt.ylabel("Temperature")
+plt.xticks(rotation=45)
+plt.show()
+sns.countplot(data=weather, x="rain_tomorrow")
+plt.title("Rain Tomorrow (0 = No Rain, 1 = Rain)")
+plt.show()
+X = weather[features].values
+y = weather["rain_tomorrow"].values
+print("Input shape:", X.shape)
+print("Output shape:", y.shape)
+n = len(weather)
+train_end = int(n * 0.70)
+val_end = int(n * 0.85)
+print("Training data:", train_end)
+print("Validation data:", val_end - train_end)
+print("Testing data:", n - val_end)
+scaler = StandardScaler()
+scaler.fit(X[:train_end])
+X = scaler.transform(X)
+print(X[:5])
+LOOKBACK = 14
+X_seq = []
+y_seq = []
+for i in range(LOOKBACK, len(X)):
+    X_seq.append(X[i-LOOKBACK:i])
+    y_seq.append(y[i])
+X_seq = np.array(X_seq)
+y_seq = np.array(y_seq)
+print("Sequence shape:", X_seq.shape)
+print("Target shape:", y_seq.shape)
+train_size = int(len(X_seq) * 0.70)
+val_size = int(len(X_seq) * 0.85)
+X_train = X_seq[:train_size]
+y_train = y_seq[:train_size]
+X_val = X_seq[train_size:val_size]
+y_val = y_seq[train_size:val_size]
+X_test = X_seq[val_size:]
+y_test = y_seq[val_size:]
+print("Training:", X_train.shape)
+print("Validation:", X_val.shape)
+print("Testing:", X_test.shape)
+model = tf.keras.Sequential([
+    tf.keras.layers.Input(shape=(14, 4)),
+    tf.keras.layers.GRU(64),
+    tf.keras.layers.Dropout(0.2),
+    tf.keras.layers.Dense(32, activation="relu"),
+    tf.keras.layers.Dense(1, activation="sigmoid")
+])
+model.summary()
+model.compile(
+    optimizer="adam",
+    loss="binary_crossentropy",
+    metrics=["accuracy"]
+)
+history = model.fit(
+    X_train,
+    y_train,
+    validation_data=(X_val, y_val),
+    epochs=20,
+    batch_size=32
+)
+plt.figure(figsize=(10, 4))
+plt.plot(history.history["accuracy"], label="Training Accuracy")
+plt.plot(history.history["val_accuracy"], label="Validation Accuracy")
+plt.title("Model Accuracy")
+plt.xlabel("Epochs")
+plt.ylabel("Accuracy")
+plt.legend()
+plt.show()
+loss, accuracy = model.evaluate(X_test, y_test)
+print("Test Loss:", loss)
+print("Test Accuracy:", accuracy)
+probability = model.predict(X_test)
+predictions = (probability >= 0.5).astype(int)
+print("Actual:", y_test)
+print("Predicted:", predictions.flatten())
+print("Accuracy:", accuracy_score(y_test, predictions))
+probability = model.predict(X_test)
+predictions = (probability >= 0.5).astype(int)
+print("Actual:", y_test)
+print("Predicted:", predictions.flatten())
+print("Accuracy:", accuracy_score(y_test, predictions))
+cm = confusion_matrix(y_test, predictions)
+sns.heatmap(
+    cm,
+    annot=True,
+    fmt="d",
+    cmap="Blues"
+)
+plt.xlabel("Predicted")
+plt.ylabel("Actual")
+plt.title("Confusion Matrix")
+plt.show()
+latest_data = X[-14:]
+latest_data = np.expand_dims(latest_data, axis=0)
+result = model.predict(latest_data)
+probability = result[0][0] * 100
+print("Tomorrow's Rain Probability:", round(probability, 2), "%")
+if probability >= 50:
+    print("Prediction: Rain")
+else:
+    print("Prediction: No Rain")
+model.save("weather_gru_model.keras")
+print("Model saved successfully!")
