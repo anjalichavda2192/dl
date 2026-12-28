@@ -1,0 +1,139 @@
+# 10. Inception Cell (CIFAR-10)
+import tensorflow as tf
+from tensorflow.keras import layers, Model
+import numpy as np
+import matplotlib.pyplot as plt
+import os
+DATA_DIR = "D:/CIFAR10"
+IMG_SIZE = (32, 32)
+IMAGES_PER_CLASS = 1000
+SEED = 42
+np.random.seed(SEED)
+tf.random.set_seed(SEED)
+classes = [
+    "airplane", "automobile", "bird", "cat", "deer",
+    "dog", "frog", "horse", "ship", "truck"
+]
+X_train, y_train = [], []
+X_test, y_test = [], []
+for label, class_name in enumerate(classes):
+    folder = os.path.join(DATA_DIR, class_name)
+    images = os.listdir(folder)
+    np.random.shuffle(images)
+    count = min(IMAGES_PER_CLASS, len(images))
+    for i in range(count):
+        img_path = os.path.join(folder, images[i])
+        img = tf.keras.utils.load_img(
+            img_path,
+            target_size=IMG_SIZE
+        )
+        img = tf.keras.utils.img_to_array(img)
+        if i < int(0.8 * count):
+            X_train.append(img)
+            y_train.append(label)
+        else:
+            X_test.append(img)
+            y_test.append(label)
+X_train = np.array(X_train, dtype="float32")
+y_train = np.array(y_train)
+X_test = np.array(X_test, dtype="float32")
+y_test = np.array(y_test)
+order = np.random.permutation(len(X_train))
+X_train, y_train = X_train[order], y_train[order]
+print("Training:", X_train.shape)
+print("Testing:", X_test.shape)
+X_train = X_train / 255.0
+X_test = X_test / 255.0
+def inception_module(input_layer):
+    branch1 = layers.Conv2D(
+        32, (1, 1), padding="same", activation="relu"
+    )(input_layer)
+    branch2 = layers.Conv2D(
+        32, (1, 1), padding="same", activation="relu"
+    )(input_layer)
+    branch2 = layers.Conv2D(
+        64, (3, 3), padding="same", activation="relu"
+    )(branch2)
+    branch3 = layers.Conv2D(
+        16, (1, 1), padding="same", activation="relu"
+    )(input_layer)
+    branch3 = layers.Conv2D(
+        32, (5, 5), padding="same", activation="relu"
+    )(branch3)
+    branch4 = layers.MaxPooling2D(
+        (3, 3), strides=1, padding="same"
+    )(input_layer)
+    branch4 = layers.Conv2D(
+        32, (1, 1), padding="same", activation="relu"
+    )(branch4)
+    output = layers.Concatenate()(
+        [branch1, branch2, branch3, branch4]
+    )
+    output = layers.BatchNormalization()(output)
+    return output
+inputs = layers.Input(shape=(32, 32, 3))
+x = layers.RandomFlip("horizontal")(inputs)
+x = layers.RandomTranslation(0.1, 0.1)(x)
+x = inception_module(x)
+x = layers.MaxPooling2D((4, 4))(x)
+x = layers.Flatten()(x)
+x = layers.Dropout(0.4)(x)
+x = layers.Dense(128, activation="relu")(x)
+x = layers.Dropout(0.3)(x)
+outputs = layers.Dense(10, activation="softmax")(x)
+model = Model(inputs, outputs)
+model.summary()
+model.compile(
+    optimizer="adam",
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"]
+)
+callbacks = [
+    tf.keras.callbacks.EarlyStopping(
+        monitor="val_accuracy", patience=8, restore_best_weights=True
+    ),
+    tf.keras.callbacks.ReduceLROnPlateau(
+        monitor="val_loss", factor=0.5, patience=3
+    ),
+]
+history = model.fit(
+    X_train,
+    y_train,
+    epochs=20,
+    batch_size=32,
+    validation_split=0.2,
+    callbacks=callbacks
+)
+plt.figure(figsize=(12, 4))
+plt.subplot(1, 2, 1)
+plt.plot(history.history["accuracy"], label="Training")
+plt.plot(history.history["val_accuracy"], label="Validation")
+plt.title("Model Accuracy")
+plt.legend()
+plt.subplot(1, 2, 2)
+plt.plot(history.history["loss"], label="Training")
+plt.plot(history.history["val_loss"], label="Validation")
+plt.title("Model Loss")
+plt.legend()
+plt.show()
+test_loss, test_accuracy = model.evaluate(X_test, y_test)
+print("Test Loss:", test_loss)
+print("Test Accuracy:", test_accuracy)
+index = 0
+image = X_test[index]
+true_label = y_test[index]
+prediction = model.predict(
+    np.expand_dims(image, axis=0),
+    verbose=0
+)
+predicted_label = np.argmax(prediction[0])
+confidence = prediction[0][predicted_label]
+plt.imshow(image)
+plt.axis("off")
+plt.title(
+    f"Actual: {classes[true_label]}\n"
+    f"Predicted: {classes[predicted_label]} ({confidence:.2%})"
+)
+plt.show()
+print("Predicted class:", classes[predicted_label])
+print("Confidence:", f"{confidence:.2%}")
